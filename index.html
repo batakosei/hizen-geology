@@ -727,11 +727,11 @@ table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.55}th,td{
 #toast{position:fixed;z-index:3000;left:50%;top:76px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;font-size:14px;max-width:90vw}
 #hbtn{display:none}
 @media(max-width:820px){
- #app{grid-template:"top" auto "map" minmax(0,1fr) "bar" auto "panel" 46dvh/minmax(0,1fr)}
- #app.min{grid-template-rows:auto minmax(0,1fr) auto 49px}#app.full{grid-template-rows:auto 0 auto minmax(0,1fr)}
+ #app{grid-template:"top" auto "map" minmax(0,1fr) "bar" auto "panel" 56dvh/minmax(0,1fr)}
+ #app.min{grid-template-rows:auto minmax(0,1fr) auto 49px}
  #panel{border-left:0;border-top:1px solid var(--ink)}#nav button{font-size:13px;padding:0 2px}
  #top{gap:12px;padding-inline:12px}#top h1{font-size:15px;letter-spacing:.06em}#stat{display:none}
- #here{padding:0 12px}#here .act{padding:0 10px}#hbtn{display:block;width:40px;min-height:44px;font-size:18px}
+ #here{padding:0 12px}#here .act{padding:0 10px}#hbtn{display:block;border:1px solid var(--ink);padding:0 10px;min-height:44px;white-space:nowrap}#here{gap:8px}#here .t{font-size:13px}#here .act,#hbtn{font-size:14px}#here .t b,#here .t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #body{padding:14px 16px calc(40px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -739,7 +739,7 @@ table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.55}th,td{
 <div id="app">
  <header id="top"><h1>肥前地質台帳</h1><input id="q" type="search" placeholder="地名・地質・窯跡・座標で探す" aria-label="検索" autocomplete="off"><div id="stat" role="status"></div></header>
  <div id="mapwrap"><div id="map"></div><div id="res" hidden></div><div id="cross" hidden></div><div id="place" hidden></div></div>
- <div id="here"><div class="t" id="heretxt">地図をタップすると、その地点の地質を表示します</div><button class="act" id="gps">現在地</button><button id="hbtn" aria-label="パネルの高さを変える">↕</button></div>
+ <div id="here"><div class="t" id="heretxt">地図をタップすると、その地点の地質を表示します</div><button class="act" id="gps">現在地</button><button id="hbtn">詳しく</button></div>
  <aside id="panel"><nav id="nav"></nav><div id="body"></div></aside>
 </div><div id="toast" hidden role="alert"></div>
 <script>/* @preserve
@@ -854,9 +854,13 @@ const load=async()=>{done=tot=failed=0;for(const sh of SHEETS){let l;try{l=(awai
 const KC={岸岳系:'#c0361d',松浦系:'#1d4e86',武雄系:'#1c7a5c',多久系:'#6b3fa0',平戸系:'#a85c08'},CITY={唐:'唐津市',伊:'伊万里市',有:'有田町',武:'武雄市',多:'多久市',嬉:'嬉野市',波:'波佐見町'};
 const KL=KD.map(([i,n,a,o,m,f,g])=>({i,n,la:33+a/1e5,lo:129+o/1e5,m,f,g,c:CITY[i[0]]}));const ku=k=>k.u||(k.u=at(k.la,k.lo));const dm=k=>Math.hypot((k.la-gps.la)*111200,(k.lo-gps.lo)*93000);
 let tab='det',cur=null,pins=[],kpos={};const TABS={det:'地点',list:'地質一覧',area:'地域',pins:'ピン',kiln:'古窯跡',set:'表示'};
-const nav=()=>$('#nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>el('button',{class:k===tab||k==='kiln'&&tab==='kd'||k==='list'&&tab==='unit'?'on':'','aria-pressed':String(k===tab),onclick:()=>{$('#app').classList.remove('min');show(k)}},v)));
+const nav=()=>$('#nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>el('button',{class:k===tab||k==='kiln'&&tab==='kd'||k==='list'&&tab==='unit'?'on':'','aria-pressed':String(k===tab),onclick:()=>{open();show(k)}},v)));
 const show=(k,keep)=>{tab=k;nav();const b=$('#body'),y=keep?b.scrollTop:0;b.replaceChildren(...[].concat(V[k]()).flat(9).filter(Boolean));b.scrollTop=y};
-const open=()=>{$('#app').classList.remove('min','full')};
+const ph=()=>innerWidth<=820;let foc=null,held=false;
+const hb=()=>{$('#hbtn').textContent=$('#app').classList.contains('min')?'詳しく':'地図を広く'};
+const open=()=>{$('#app').classList.remove('min');hb();if(ph()){map.invalidateSize({animate:false});if(foc)map.panTo(foc,{animate:false})}};
+/* スマホ：地図を広く保ち、選んだものの名前だけを帯に出す */
+const peek=(t,s,at)=>{if(!ph())return;foc=at||null;$('#app').classList.add('min');hb();map.invalidateSize({animate:false});held=true;$('#heretxt').replaceChildren(el('b',{},t),el('small',{},s||''))};
 const title=u=>u.name,meta=u=>[u.group,u.lith].filter(Boolean).join('／');
 const same=u=>U.filter(x=>x.key===u.key&&x.cls===u.cls);
 const strip=s=>s.replace(/\s+/g,' ').trim();
@@ -867,7 +871,7 @@ const notes=u=>{const n=NOTES[u.key]||NOTES[norm(u.group)];return n&&[el('h3',{}
 const unitHead=u=>el('div',{class:'head'},swatch(u,u.sym),el('div',{},el('h2',{},title(u)),el('div',{class:'sub'},[u.group,`${u.sh.name}図幅`].filter(Boolean).join('　'))));
 const dl=r=>el('dl',{},r.filter(x=>x&&x[1]!=null&&x[1]!=='').flatMap(([a,b])=>[el('dt',{},a),el('dd',{},b)]));
 const lk=(t,f)=>el('button',{class:'lk',onclick:f},t);
-const fitU=us=>{light(us);const b=L.latLngBounds([]);us.forEach(u=>u.polys.forEach(p=>b.extend([p.b[1],p.b[0]]).extend([p.b[3],p.b[2]])));map.fitBounds(b,{padding:[20,20]});if(innerWidth<=820)$('#app').classList.remove('full')};
+const fitU=us=>{light(us);peek(us[0].key,'分布を赤い線で表示しています');const b=L.latLngBounds([]);us.forEach(u=>u.polys.forEach(p=>b.extend([p.b[1],p.b[0]]).extend([p.b[3],p.b[2]])));map.fitBounds(b,{padding:[20,20]});};
 /* ---------- 成り立ち図集 ---------- */
 const ZR=[[/眉山/,'basalt'],[/安山岩類/,'andesite'],[/玄武岩/,'basalt'],[/相の浦|中里|柚木|入野|鷹島/,'sasebo1'],[/世知原|福井|加勢/,'sasebo2'],[/駒鳴|畑津/,'kishima3'],[/原明|仏ノ原|行合野/,'kishima2'],[/佐里|杵島層(?!群)/,'kishima1'],[/芳の谷|厳木/,'ochi'],[/花崗/,'granite'],[/沖積|崖錐|洪積|砂礫|丘砂/,'loose']];
 const zid=u=>{if(!u||![666,669].includes(u.sh.id))return null;const g=u.group||'',k=u.key||'';if(/岩床|岩脈/.test(g))return'sill';if(/流紋岩類/.test(g))return/火山砕屑|黒曜|柘榴石/.test(k)?'rhyolite1':'rhyolite2';if(/玄武岩類/.test(g))return'basalt';for(const[r,i]of ZR)if(r.test(k))return i;return null};
@@ -896,7 +900,7 @@ area(){return[el('h2',{},'この地域の地質'),el('p',{},'東から西へ行�
  el('h3',{},'年代の読み替え'),el('p',{},'図幅は1955〜58年の刊行が中心で、年代は当時の解釈です。とくに玄武岩類は、図幅では第四紀を含みますが、現在の地質図では中新世〜鮮新世とされています。'),
  el('table',{},el('thead',{},el('tr',{},...['地質','図幅','シームレスV2'].map(x=>el('th',{},x)))),el('tbody',{},AGES.map(r=>el('tr',{},r.map(x=>el('td',{},x)))))),el('p',{class:'sub'},'各地質の代表単元から8地点ずつを無作為に選び、最も多かった同種の岩石の年代を採用（2026年12月21日照会）。'),
  el('h3',{},'使うときの限界'),el('p',{},'5万分の1地図では、紙の上の0.5mmが実際の25mです。境界から数十m以内の判定は当てにできません。地質図は土や崖錐の下の岩石を推定で塗っている場所も含むので、露頭があるとは限りません。'),el('p',{},'5図幅の外（武雄市街の東側、相知・厳木の東側、佐世保、波佐見など）は、20万分の1での表示になります。')]},
-pins(){const w=el('div'),dr=f=>w.replaceChildren(...pins.filter(p=>!f||[p.title,p.memo,p.cat,p.sample,p.unit&&p.unit.name].join(' ').includes(f)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p=>el('button',{class:'row',onclick:()=>{map.setView([p.lat,p.lon],Math.max(15,map.getZoom()));edit(p)}},el('span',{class:'sw',style:`background:${p.unit&&/^#[0-9a-f]+$/i.test(p.unit.color)?p.unit.color:'#c0361d'}`}),el('span',{class:'m'},p.title||'無題',el('small',{},[p.cat,p.unit&&p.unit.name].filter(Boolean).join('／'))),el('span',{class:'n'},p.date||''))));dr();
+pins(){const w=el('div'),dr=f=>w.replaceChildren(...pins.filter(p=>!f||[p.title,p.memo,p.cat,p.sample,p.unit&&p.unit.name].join(' ').includes(f)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p=>el('button',{class:'row',onclick:()=>pgo(p)},el('span',{class:'sw',style:`background:${p.unit&&/^#[0-9a-f]+$/i.test(p.unit.color)?p.unit.color:'#c0361d'}`}),el('span',{class:'m'},p.title||'無題',el('small',{},[p.cat,p.unit&&p.unit.name].filter(Boolean).join('／'))),el('span',{class:'n'},p.date||''))));dr();
  return[el('h2',{},'ピン'),el('p',{class:'sub'},`${pins.length}件。この端末のブラウザ内だけに保存されます。機種変更やデータ消去に備えて書き出してください。`),el('div',{class:'btns'},el('button',{class:'act pri',onclick:()=>placing('ピンを打つ位置に地図を合わせてください',(la,lo)=>edit({lat:la,lon:lo}))},'地図の中心に打つ'),el('button',{class:'act',onclick:()=>gps?edit({lat:gps.la,lon:gps.lo,acc:gps.acc}):(locate(),toast('現在地を取得しています。取得後にもう一度押してください'))},'現在地に打つ')),pins.length>5&&el('input',{class:'inp',type:'search',placeholder:'ピンを絞り込む',oninput:e=>dr(e.target.value.trim())}),w,!pins.length&&el('p',{},'まだピンはありません。'),
  el('h3',{},'書き出し・読み込み'),el('div',{class:'btns'},el('button',{class:'act',onclick:()=>exp('geojson')},'GeoJSON（写真つき）'),el('button',{class:'act',onclick:()=>exp('csv')},'CSV'),el('button',{class:'act',onclick:imp},'GeoJSONを読み込む')),el('p',{class:'sub'},'10月に作った旧アプリのGeoJSONも、位置・名称・メモを読み込みます。古窯跡の確定位置も一緒に書き出します。')]},
 kiln(){const w=el('div'),tb=el('div'),cl=el('div',{class:'cls'});const inp=el('input',{class:'inp',type:'search',placeholder:'窯の名前・町名で絞り込む',value:V.kf||'',oninput:e=>{V.kf=e.target.value;draw()}});
@@ -920,33 +924,34 @@ set(){const r=(k,v,t)=>el('label',{class:'opt'},el('input',{type:'radio',name:k,
  el('h3',{},'出典'),el('p',{class:'sub'},'産業技術総合研究所 地質調査総合センター「GSJ 地質図幅凡例データセット」、「20万分の1日本シームレス地質図V2」。国土地理院 地理院タイル、標高API、地名検索。佐賀県「佐賀県遺跡地図」（古窯跡の位置）、奈良文化財研究所「全国文化財総覧」（畑ノ原窯跡）。いずれも加工して作成。'),...SHEETS.map(s=>el('p',{class:'sub'},`5万分の1地質図幅「${s.name}」${s.year}年${s.by?'　'+s.by:''}`))]}
 };
 /* ---------- 古窯跡 ---------- */
-const kgo=k=>{V.k=k;map.setView([k.la,k.lo],Math.max(15,map.getZoom()));open();show('kd')};
+const kgo=k=>{V.k=k;show('kd');peek(k.n,`古窯跡・${k.c}`,[k.la,k.lo]);map.setView([k.la,k.lo],Math.max(15,map.getZoom()))};
 /* ---------- 地点の照会 ---------- */
 let mk,seq=0;const rock=s=>/花崗|閃緑|トーナル/.test(s)?'深成岩':/玄武|安山|流紋|デイサイト|粗面|火砕/.test(s)?'火山岩':/片麻|片岩|蛇紋|変成/.test(s)?'変成岩':/堆積物|埋立|段丘|盛土/.test(s)?'未固結':/砂岩|泥岩|礫岩|層/.test(s)?'堆積岩':'';
 const kindU=u=>[ '堆積岩','堆積岩','堆積岩','堆積岩','火山岩','火山岩','火山岩','深成岩','変成岩','未固結'][u.cls];
-const pick=async(la,lo,force)=>{const n=++seq;cur={la,lo,u:force||at(la,lo)};mk?mk.setLatLng([la,lo]).addTo(map):mk=L.circleMarker([la,lo],{pane:'gps',radius:9,color:'#14202b',weight:2.5,fill:false,interactive:false}).addTo(map);open();show('det');const c=cur;
- const up=()=>n===seq&&tab==='det'&&show('det',1);J(`${SV2}/legend.json?point=${la.toFixed(5)},${lo.toFixed(5)}`,false).then(s=>{c.s=s;const a=c.u&&kindU(c.u),b=rock(s.lithology_ja||'');c.diff=a&&b&&a!==b}).catch(()=>c.err=1).then(up);
+const pick=async(la,lo,force)=>{const n=++seq;cur={la,lo,u:force||at(la,lo)};mk?mk.setLatLng([la,lo]).addTo(map):mk=L.circleMarker([la,lo],{pane:'gps',radius:9,color:'#14202b',weight:2.5,fill:false,interactive:false}).addTo(map);show('det');peek(cur.u?cur.u.name:'5万分の1図幅の範囲外',cur.u?[cur.u.group,cur.u.lith].filter(Boolean).join('／'):'「詳しく」で20万分の1の地質を表示します',[la,lo]);const c=cur;
+ const up=()=>n===seq&&tab==='det'&&show('det',1);J(`${SV2}/legend.json?point=${la.toFixed(5)},${lo.toFixed(5)}`,false).then(s=>{c.s=s;const a=c.u&&kindU(c.u),b=rock(s.lithology_ja||'');c.diff=a&&b&&a!==b;if(!c.u&&n===seq&&ph()&&s.lithology_ja&&$('#app').classList.contains('min'))peek(s.lithology_ja,s.formationAge_ja||'',[la,lo])}).catch(()=>c.err=1).then(up);
  J(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lo.toFixed(6)}&lat=${la.toFixed(6)}&outtype=JSON`,false).then(e=>{if(typeof e.elevation==='number'){c.h=e.elevation;up()}}).catch(()=>{})};
-map.on('click',e=>{if(!$('#place').hidden)return;$('#res').hidden=true;pick(e.latlng.lat,e.latlng.lng)});
+map.on('click',e=>{if(!$('#place').hidden)return;$('#res').hidden=true;if(follow){follow=false;btn()}pick(e.latlng.lat,e.latlng.lng)});
 /* ---------- 中心合わせ ---------- */
-const placing=(msg,ok,onGps)=>{const p=$('#place'),end=()=>{p.hidden=$('#cross').hidden=true};$('#app').classList.add('min');setTimeout(()=>map.invalidateSize(),60);$('#cross').hidden=false;p.hidden=false;
+const placing=(msg,ok,onGps)=>{const p=$('#place'),end=()=>{p.hidden=$('#cross').hidden=true};$('#app').classList.add('min');hb();setTimeout(()=>map.invalidateSize(),60);$('#cross').hidden=false;p.hidden=false;
  p.replaceChildren(el('span',{},msg),el('button',{class:'act pri',onclick:()=>{const c=map.getCenter();end();open();ok(c.lat,c.lng)}},'この位置に決める'),onGps&&gps?el('button',{class:'act',onclick:()=>{end();open();onGps()}},'現在地を使う'):'',el('button',{class:'act',onclick:()=>{end();open()}},'やめる'))};
 /* ---------- GPS ---------- */
-let gps=null,wid=null,follow=false,gm,gc;const hereText=()=>{const t=$('#heretxt');if(!gps)return;const u=at(gps.la,gps.lo);if(u){const q=near(u,gps.la,gps.lo);t.replaceChildren(el('b',{},u.name),` ${u.lith&&u.lith!==u.name?u.lith:''}`,el('small',{},`現在地（±${Math.round(gps.acc)}m）　地質の境界は${q.dir}へ${dist(q.d)}${q.d<gps.acc+25?'　境界付近のため判定は不確か':''}`))}else t.replaceChildren(el('b',{},U.length?'5万分の1図幅の範囲外':'地質データ取得中'),el('small',{},`現在地（±${Math.round(gps.acc)}m）　地図をタップすると20万分の1で照会します`))};
+let gps=null,wid=null,follow=false,gm,gc;const hereText=()=>{const t=$('#heretxt');if(!gps||held&&!follow)return;const u=at(gps.la,gps.lo);if(u){const q=near(u,gps.la,gps.lo);t.replaceChildren(el('b',{},u.name),` ${u.lith&&u.lith!==u.name?u.lith:''}`,el('small',{},`現在地（±${Math.round(gps.acc)}m）　地質の境界は${q.dir}へ${dist(q.d)}${q.d<gps.acc+25?'　境界付近のため判定は不確か':''}`))}else t.replaceChildren(el('b',{},U.length?'5万分の1図幅の範囲外':'地質データ取得中'),el('small',{},`現在地（±${Math.round(gps.acc)}m）　地図をタップすると20万分の1で照会します`))};
 const btn=()=>{const b=$('#gps');b.classList.toggle('on',wid!=null&&follow);b.textContent=wid==null?'現在地':follow?'追尾中':'現在地へ'};
 const locate=()=>{if(!navigator.geolocation)return toast('この端末では位置情報を使えません');if(wid!=null&&follow){navigator.geolocation.clearWatch(wid);wid=null;follow=false;gm&&gm.remove();gc&&gc.remove();gm=gc=null;gps=null;$('#heretxt').textContent='現在地の追尾を止めました';return btn()}
  follow=true;if(wid!=null){if(gps)map.setView([gps.la,gps.lo],Math.max(15,map.getZoom()));return btn()}
- $('#heretxt').textContent='現在地を取得しています…';let first=true;wid=navigator.geolocation.watchPosition(p=>{gps={la:p.coords.latitude,lo:p.coords.longitude,acc:p.coords.accuracy};const x=[gps.la,gps.lo];if(!gm){gc=L.circle(x,{pane:'gps',radius:gps.acc,color:'#1d4e86',weight:1,fillOpacity:.12,interactive:false}).addTo(map);gm=L.circleMarker(x,{pane:'gps',radius:8,color:'#fff',weight:3,fillColor:'#1d4e86',fillOpacity:1,interactive:false}).addTo(map)}gm.setLatLng(x);gc.setLatLng(x).setRadius(gps.acc);
-  if(first){first=false;map.setView(x,Math.max(15,map.getZoom()));pick(...x)}else if(follow)map.panTo(x);hereText()},e=>{if(gps&&e.code!==1)return;navigator.geolocation.clearWatch(wid);wid=null;follow=false;btn();$('#heretxt').textContent=e.code===1?'位置情報が許可されていません。ブラウザの設定で許可してください':'現在地を取得できませんでした'},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});btn()};
-$('#gps').onclick=locate;map.on('dragstart',()=>{if(follow){follow=false;btn()}});
+ held=false;$('#heretxt').textContent='現在地を取得しています…';let first=true;wid=navigator.geolocation.watchPosition(p=>{gps={la:p.coords.latitude,lo:p.coords.longitude,acc:p.coords.accuracy};const x=[gps.la,gps.lo];if(!gm){gc=L.circle(x,{pane:'gps',radius:gps.acc,color:'#1d4e86',weight:1,fillOpacity:.12,interactive:false}).addTo(map);gm=L.circleMarker(x,{pane:'gps',radius:8,color:'#fff',weight:3,fillColor:'#1d4e86',fillOpacity:1,interactive:false}).addTo(map)}gm.setLatLng(x);gc.setLatLng(x).setRadius(gps.acc);
+  if(first){first=false;map.setView(x,Math.max(15,map.getZoom()));pick(...x);held=false}else if(follow)map.panTo(x);hereText()},e=>{if(gps&&e.code!==1)return;navigator.geolocation.clearWatch(wid);wid=null;follow=false;btn();$('#heretxt').textContent=e.code===1?'位置情報が許可されていません。ブラウザの設定で許可してください':'現在地を取得できませんでした'},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});btn()};
+$('#gps').onclick=locate;map.on('dragstart',()=>{foc=null;if(follow){follow=false;btn()}});
 /* ---------- ピン ---------- */
-const ptsL=L.layerGroup().addTo(map);const drawPts=()=>{ptsL.clearLayers();for(const p of pins)L.marker([p.lat,p.lon],{icon:L.divIcon({className:'pin'}),alt:p.title||'ピン',keyboard:true}).bindTooltip(el('span',{},p.title||'無題'),{className:'tipx'}).on('click',()=>edit(p)).addTo(ptsL);
+const ptsL=L.layerGroup().addTo(map);const drawPts=()=>{ptsL.clearLayers();for(const p of pins)L.marker([p.lat,p.lon],{icon:L.divIcon({className:'pin'}),alt:p.title||'ピン',keyboard:true}).bindTooltip(el('span',{},p.title||'無題'),{className:'tipx'}).on('click',()=>pgo(p)).addTo(ptsL);
  for(const k of KL)if(k.g?st.kiln:st.kall)(k.g?L.marker([k.la,k.lo],{icon:L.divIcon({className:'kiln',html:`<b style="border-bottom-color:${KC[k.g]}"></b><span>${k.n}</span>`}),alt:k.n}):L.circleMarker([k.la,k.lo],{radius:5,color:'#fff',weight:1.5,fillColor:'#55616c',fillOpacity:1,bubblingMouseEvents:false})).bindTooltip(el('span',{},k.n),{className:'tipx'}).on('click',()=>kgo(k)).addTo(ptsL);
  if(st.kiln)for(const[k,n]of KILNS){const q=kpos[k];if(q)L.marker([q.la,q.lo],{icon:L.divIcon({className:'kiln',html:'<b></b>'}),alt:n}).bindTooltip(el('span',{},n),{className:'tipx'}).on('click',()=>pick(q.la,q.lo)).addTo(ptsL)}};
 const setK=(k,la,lo,src)=>{kpos[k]={la,lo,src,date:today()};saveK();pick(la,lo)};const saveK=()=>{put('kv','kilns',kpos);drawPts();if(tab==='kiln')show('kiln',1)};
 const today=()=>{const d=new Date;return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const shrink=f=>new Promise((ok,ng)=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1400/Math.max(i.width,i.height)),c=el('canvas',{width:Math.round(i.width*k),height:Math.round(i.height*k)});c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};i.onerror=ng;i.src=u});
-const edit=src=>{const p=Object.assign({cat:'露頭',date:today(),photos:[]},src),isNew=!p.id;p.photos=[...(p.photos||[])];const u=at(p.lat,p.lon);open();tab='pins';nav();
+const pgo=p=>{edit(p);peek(p.title||'無題',['ピン',p.unit&&p.unit.name].filter(Boolean).join('・'),[p.lat,p.lon]);map.setView([p.lat,p.lon],Math.max(15,map.getZoom()))};
+const edit=src=>{const p=Object.assign({cat:'露頭',date:today(),photos:[]},src),isNew=!p.id;p.photos=[...(p.photos||[])];const u=at(p.lat,p.lon);foc=[p.lat,p.lon];open();tab='pins';nav();
  const F={},fld=(k,l,n)=>{F[k]=n;return el('label',{class:'f'},l,n)},sel=(k,o)=>el('select',{},['',...o].filter((x,i)=>i||k!=='cat').map(x=>el('option',{value:x,selected:x===(p[k]||'')},x||'未記入')));
  const ph=el('div',{class:'ph'}),dp=()=>ph.replaceChildren(...p.photos.map((s,i)=>el('span',{},el('img',{src:/^data:image\/(jpeg|png|webp);/.test(s)?s:'',alt:`写真${i+1}`}),el('button',{onclick:()=>{p.photos.splice(i,1);dp()}},'外す'))));dp();let sure=false;
  $('#body').replaceChildren(...[lk('← ピン一覧へ',()=>show('pins')),el('h2',{},isNew?'新しいピン':'ピンの編集'),el('div',{class:'sub'},`${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${p.acc?`（GPS ±${Math.round(p.acc)}m）`:''}`),el('div',{class:'row'},u?swatch(u):'',el('span',{class:'m'},u?u.name:'5万分の1図幅の範囲外',u&&el('small',{},meta(u)))),
@@ -966,10 +971,10 @@ let qt;const search=async()=>{const v=$('#q').value.trim(),r=$('#res');if(!v){r.
  for(const k of KL.filter(k=>k.n.includes(v)).slice(0,8))o.push(el('button',{onclick:()=>{r.hidden=true;kgo(k)}},`${k.n}　`,el('span',{class:'sub'},`古窯跡・${k.c}`)));
  r.replaceChildren(...o);r.hidden=!o.length;try{const j=await J('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(v),false);if($('#q').value.trim()!==v)return;const c=map.getCenter();j.map(f=>[f,Math.hypot(f.geometry.coordinates[1]-c.lat,f.geometry.coordinates[0]-c.lng)]).sort((a,b)=>a[1]-b[1]).slice(0,12).forEach(([f])=>r.append(el('button',{onclick:()=>go(f.geometry.coordinates[1],f.geometry.coordinates[0])},f.properties.title)));if(!r.children.length)r.append(el('button',{onclick:()=>r.hidden=true},'見つかりませんでした'));r.hidden=false}catch{if(!o.length){r.replaceChildren(el('button',{onclick:()=>r.hidden=true},'地名検索は圏外では使えません'));r.hidden=false}}};
 $('#q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(search,350)});$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(qt);search()}if(e.key==='Escape')$('#res').hidden=true});
-$('#hbtn').onclick=()=>{const c=$('#app').classList;if(c.contains('min')){c.remove('min')}else if(c.contains('full')){c.remove('full');c.add('min')}else c.add('full')};
-new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('#mapwrap'));
+$('#hbtn').onclick=()=>{if($('#app').classList.contains('min'))open();else{$('#app').classList.add('min');hb()}};$('#heretxt').onclick=()=>{if(ph()&&$('#app').classList.contains('min')&&$('#place').hidden)open()};
+new ResizeObserver(()=>map.invalidateSize({animate:false})).observe($('#mapwrap'));
 /* ---------- 起動 ---------- */
-setBase();setGeo();show('det');(async()=>{pins=await all('pins')||[];kpos=await get('kv','kilns')||{};drawPts();if(tab==='pins'||tab==='kiln')show(tab);await load();if(cur){cur.u=cur.u||at(cur.la,cur.lo);if(tab==='det')show('det',1)}})();
+setBase();setGeo();show('det');if(ph()){$('#app').classList.add('min');hb()}(async()=>{pins=await all('pins')||[];kpos=await get('kv','kilns')||{};drawPts();if(tab==='pins'||tab==='kiln')show(tab);await load();if(cur){cur.u=cur.u||at(cur.la,cur.lo);if(tab==='det')show('det',1)}})();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
